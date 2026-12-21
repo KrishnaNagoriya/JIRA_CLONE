@@ -7,11 +7,10 @@ import { useAuth } from "@/lib/AuthContext";
 const ClientLayout = ({ children }: { children: React.ReactNode }) => {
   const pathname = usePathname();
   const router = useRouter();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated} = useAuth();
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
-    if (isLoading) return;
 
     const publicPages = ["/login", "/setup-project"];
     const isPublicPage = publicPages.includes(pathname);
@@ -23,9 +22,9 @@ const ClientLayout = ({ children }: { children: React.ReactNode }) => {
       router.push("/");
     }
     setIsReady(true);
-  }, [isAuthenticated, isLoading, pathname, router]);
+  }, [isAuthenticated, pathname, router]);
 
-  if (!isReady || isLoading) {
+  if (!isReady) {
     return <div className="h-screen w-screen bg-white" />;
   }
   const isAuthPage = pathname === "/login" || pathname === "/setup-project";

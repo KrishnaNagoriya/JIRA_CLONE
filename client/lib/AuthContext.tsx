@@ -22,7 +22,6 @@ export type Project = {
 type AuthContextType = {
   user: User | null;
   isAuthenticated: boolean;
-  isLoading: boolean;
   login: (user: User) => void;
   logout: () => void;
   selectedProject: Project | null;
@@ -64,12 +63,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } else {
       localStorage.removeItem("selectedProject")
     }
-  }
+  };
+
   return (
     <AuthContext.Provider
       value={{
-        isAuthenticated: !!user,
         user,
+        isAuthenticated: !!user,
         login,
         logout,
         selectedProject,
