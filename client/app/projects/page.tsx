@@ -9,7 +9,8 @@ import {
 } from "@/components/ui/card";
 import { useAuth } from "@/lib/AuthContext";
 import axiosInstance from "@/lib/axiosInstance";
-import { Badge, Plus, User } from "lucide-react";
+import {Plus, User } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";

@@ -10,7 +10,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Badge, Mail, Save } from "lucide-react";
+import { Mail, Save } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import React from "react";
 
 const page = () => {

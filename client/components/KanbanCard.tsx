@@ -1,8 +1,9 @@
 "use client";
 
 import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import React, { useEffect, useState } from "react";
-import { Badge } from "./ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import axiosInstance from "@/lib/axiosInstance";
 
