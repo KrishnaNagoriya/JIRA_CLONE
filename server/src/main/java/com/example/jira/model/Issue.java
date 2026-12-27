@@ -2,6 +2,7 @@ package com.example.jira.model;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.ArrayList;
 
 import org.bson.types.ObjectId;
 import org.springframework.data.annotation.Id;
@@ -24,7 +25,10 @@ public class Issue {
     private int order;
 
     private List<String> comments;
-
+    
+    private String sprintId;
+    private String parentId;
+    private List<String> blockedByIds = new ArrayList<>();
     private Instant createdAt = Instant.now();
     private Instant updatedAt = Instant.now();
 
@@ -138,6 +142,30 @@ public class Issue {
 
     public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getSprintId() {
+        return sprintId;
+    }
+
+    public void setSprintId(String sprintId) {
+        this.sprintId = sprintId;
+    }
+
+    public String getParentId() {
+        return parentId;
+    }
+
+    public void setParentId(String parentId) {
+        this.parentId = parentId;
+    }
+
+    public List<String> getBlockedByIds() {
+        return blockedByIds;
+    }
+
+    public void setBlockedByIds(List<String>blockedByIds) {
+        this.blockedByIds = blockedByIds;
     }
 
 }

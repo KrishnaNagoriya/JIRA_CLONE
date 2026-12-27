@@ -19,7 +19,6 @@ public class Healthcontroller {
             return "MongoDb connected Successfuly";
         } catch (Exception e) {
             return "MongoDB connected failed:" + e.getMessage();
-            // TODO: handle exception
         }
     }
 }

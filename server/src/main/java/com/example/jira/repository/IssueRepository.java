@@ -8,4 +8,6 @@ import java.util.List;
 
 public interface IssueRepository extends MongoRepository<Issue, ObjectId> {
     List<Issue> findByProjectId(String projectId);
+    List<Issue> findByParentId(String parentId);
+    List<Issue> findByBlockedByIdsContaining(String issueId);
 }

@@ -56,7 +56,6 @@ public class Usercontroller {
             objectId = new ObjectId(id);
         } catch (IllegalArgumentException e) {
             throw new RuntimeException("Invalid user id");
-            // TODO: handle exception
         }
         return userRepository.findById(objectId)
                 .orElseThrow(() -> new RuntimeException("User not found"));

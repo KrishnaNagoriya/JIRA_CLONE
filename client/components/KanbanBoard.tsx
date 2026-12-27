@@ -1,5 +1,6 @@
 "use client";
 
+import { getErrorMessage } from "@/lib/errorMessage";
 import {
   closestCorners,
   defaultDropAnimationSideEffects,
@@ -79,7 +80,13 @@ const KanbanBoard = () => {
     if (!over) return;
 
     const issueId = active.id as string;
-    const newStatus = over.id as string;
+    const overId = over.id as string;
+
+    const newStatus = STATUS_COLUMNS.some((c) => c.id === overId)
+      ? overId
+      : issues.find((i) => i.id === overId)?.status;
+
+    if (!newStatus) return;
 
     const issue = issues.find((i) => i.id === issueId);
     if (!issue || issue.status === newStatus) return;
@@ -109,9 +116,10 @@ const KanbanBoard = () => {
         comments: updatedIssue.comments ?? [],
         updatedAt: updatedIssue.updatedAt,
       });
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to update issue", err);
       setIssues((prev) => prev.map((i) => (i.id === issueId ? issue : i)));
+      alert(getErrorMessage(err, "Could not move this issue"));
     }
   };
 
@@ -122,6 +130,23 @@ const KanbanBoard = () => {
       </div>
     );
   }
+
+  const subtaskStats: Record<string, { total: number; done: number }> = {};
+  issues.forEach((i) => {
+    if (i.parentId) {
+      if (!subtaskStats[i.parentId]) {
+        subtaskStats[i.parentId] = { total: 0, done: 0 };
+      }
+      subtaskStats[i.parentId].total += 1;
+      if (i.status === "DONE") subtaskStats[i.parentId].done += 1;
+    }
+  });
+
+  const isBlocked = (issue: any) =>
+    issue.status !== "DONE" &&
+    (issue.blockedByIds ?? []).some(
+      (id: string) => issues.find((b) => b.id === id)?.status != "DONE",
+    );
 
   return (
     <DndContext
@@ -144,7 +169,13 @@ const KanbanBoard = () => {
                   issue?.title?.toLowerCase().includes(searchQuery) ||
                   issue?.key?.toLowerCase().includes(searchQuery),
               )
-              .sort((a, b) => a.order - b.order);
+              .sort((a, b) => a.order - b.order)
+              .map((i) => ({
+                ...i,
+                subtaskTotal: subtaskStats[i.id]?.total ?? 0,
+                subtaskDone: subtaskStats[i.id]?.done ?? 0,
+                blocked: isBlocked(i),
+              }));
 
             return (
               <KanbanColumn
@@ -174,9 +205,7 @@ const KanbanBoard = () => {
               }),
             }}
           >
-            {activeIssue ? (
-              <KanbanCard issue={activeIssue} isOverlay />
-            ) : null}
+            {activeIssue ? <KanbanCard issue={activeIssue} isOverlay /> : null}
           </DragOverlay>,
           document.body,
         )}

@@ -1,7 +1,6 @@
 package com.example.jira.model;
 
 import java.time.Instant;
-import java.util.List;
 
 import org.bson.types.ObjectId;
 import org.springframework.data.annotation.Id;

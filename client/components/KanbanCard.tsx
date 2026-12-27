@@ -28,60 +28,54 @@ const issueTypeColors: Record<string, string> = {
 const KanbanCard = ({ issue, isOverlay = false, onClick }: KanbanCardProps) => {
   const [assignee, setAssignee] = useState<any>(null);
 
-  const sortable = !isOverlay
-  ? useSortable({id: issue.id})
-  : null;  
+  const sortable = !isOverlay ? useSortable({ id: issue.id }) : null;
 
- const style = sortable
- ? {
-  transform: CSS.Transform.toString(sortable.transform),
-  transition: sortable.transition,
-  opacity: sortable.isDragging ? 0.4 : 1,
- }
- : undefined;
+  const style = sortable
+    ? {
+        transform: CSS.Transform.toString(sortable.transform),
+        transition: sortable.transition,
+        opacity: sortable.isDragging ? 0.4 : 1,
+      }
+    : undefined;
 
   useEffect(() => {
-    if(!issue?.assigneeId || isOverlay) return;
+    if (!issue?.assigneeId || isOverlay) return;
 
     const fetchAssignee = async () => {
       try {
-        const res = await axiosInstance.get(
-          ` /api/users/${issue.assigneeId}`,
-        );
+        const res = await axiosInstance.get(` /api/users/${issue.assigneeId}`);
         setAssignee(res.data);
-      }catch(err){
+      } catch (err) {
         console.error("Failed to load assignee", err);
       }
     };
 
     fetchAssignee();
   }, [issue?.assigneeId, isOverlay]);
-  
 
   return (
     <div
-    ref={sortable?.setNodeRef}
-    style={style}
-    {...sortable?.attributes}
-    {...sortable?.listeners}
-    onClick={(e) => {
-      e.stopPropagation();
-      onClick?.();
-    }}
-    className={`rounded border bg-white p-3 shadow-sm transition-colors ${
-      isOverlay
-      ? "shadow-lg border-[#0052CC]"
-      : "hover:bg-[#F4F5F7] cursor-pointer"
-    }`}
->    
+      ref={sortable?.setNodeRef}
+      style={style}
+      {...sortable?.attributes}
+      {...sortable?.listeners}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.();
+      }}
+      className={`rounded border bg-white p-3 shadow-sm transition-colors ${
+        isOverlay
+          ? "shadow-lg border-[#0052CC]"
+          : "hover:bg-[#F4F5F7] cursor-pointer"
+      }`}
+    >
       <p className="text-sm font-medium text-[#172B4D] mb-3 leading-tight">
         {issue.title}
       </p>
 
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
-          <div className={`h-4 w-4 rounded ${issueTypeColors[issue.type]}`} 
-          />
+          <div className={`h-4 w-4 rounded ${issueTypeColors[issue.type]}`} />
           <span className="text-[11px] font-bold text-[#5E6C84]">
             {issue.key}
           </span>
@@ -92,17 +86,33 @@ const KanbanCard = ({ issue, isOverlay = false, onClick }: KanbanCardProps) => {
         </Badge>
       </div>
 
+      {(issue.parentId || issue.subtaskTotal > 0 || issue.blocked) && (
+        <div className="flex flex-wrap items-center gap-2 mb-2">
+          {issue.parentId && (
+            <span className="rounded bg-[#EAE6FF] px-1.5 py-0.5 text-[10px] font-semibold text-[#403294]">
+              Subtask
+            </span>
+          )}
+          {issue.subtaskTotal > 0 && (
+            <span className="rounded bg-[#DEEBFF] px-1.5 py-0.5 text-[10ox] foint-semibolda text-[#0747A6]">
+              {issue.subtaskDone}/{issue.subtaskTotal} subtasks
+            </span>
+          )}
+          {issue.blocked && (
+            <span className="rounded bg-[#FFEBE6] px-1.5 py-0.5 text-[10px] font-semibold test-[#BF2600]">
+              Blocked
+            </span>
+          )}
+        </div>
+      )}
+
       {assignee && (
         <div className="flex items-center gap-2">
           <Avatar className="h-5 w-5">
             <AvatarImage src={assignee.avatar} />
-            <AvatarFallback>
-              {assignee.name?.(0)}
-              </AvatarFallback>
+            <AvatarFallback>{assignee.name?.(0)}</AvatarFallback>
           </Avatar>
-          <span className="text-[10px] text-[#626F86]">
-            {assignee.name}
-            </span>
+          <span className="text-[10px] text-[#626F86]">{assignee.name}</span>
         </div>
       )}
     </div>
