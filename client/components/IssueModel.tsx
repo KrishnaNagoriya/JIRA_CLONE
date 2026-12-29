@@ -24,7 +24,7 @@ const typeIcons: Record<string, string> = {
 };
 
 const IssueModel = ({ issue, isOpen, onClose }: any) => {
-  const { user } = useAuth();
+  const { user, selectedProject } = useAuth();
 
   const [assignee, setAssignee] = useState<any>(null);
   const [commentText, setCommentText] = useState("");
@@ -40,6 +40,117 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
   const blockerOptions = projectIssues.filter(
     (i) => i.id !== localIssue?.id && !blockedByIds.includes(i.id),
   );
+  const todayStr = () => new Date().toLocaleDateString("en-CA");
+  const formatMinutes = (m: number) => `${Math.floor(m / 60)}h ${m % 60}m`;
+
+  const [workLogs, setWorkLogs] = useState<any[]>([]);
+  const [totalHours, setTotalHours] = useState(0);
+  const [editingLogId, setEditingLogId] = useState<string | null>(null);
+  const [logDate, setLogDate] = useState(todayStr());
+  const [logHours, setLogHours] = useState("");
+  const [logDescription, setLogDescription] = useState("");
+
+  const canLog =
+    !!user &&
+    !!localIssue &&
+    (user.id === localIssue.assigneeId || user.id === selectedProject?.ownerId);
+
+  const loadWorkLogs = async (issueId: string) => {
+    try {
+      const [logsRes, totalRes] = await Promise.all([
+        axiosInstance.get(`/api/worklogs/issue/${issueId}`),
+        axiosInstance.get(`/api/worklogs/issue/${issueId}/total`),
+      ]);
+      console.log("loaded logs:", logsRes.data);
+      setWorkLogs(logsRes.data);
+      setTotalHours(totalRes.data.hours);
+    } catch (err) {
+      console.error("Failed to load work logs", err);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen || !issue?.id) {
+      setWorkLogs([]);
+      setTotalHours(0);
+      return;
+    }
+    loadWorkLogs(issue.id);
+  }, [isOpen, issue?.id]);
+
+  const resetLogForm = () => {
+    setEditingLogId(null);
+    setLogDate(todayStr());
+    setLogHours("");
+    setLogDescription("");
+  };
+
+  const saveWorkLog = async () => {
+    console.log("saveWorkLog clicked", { logDate, logHours, logDescription });
+    if (!localIssue || !user) return;
+    const minutes = Math.round(parseFloat(logHours) * 60);
+    if (!minutes || minutes <= 0) {
+      alert("Enter the time spent in hours, for example 1.5");
+      return;
+    }
+    const body = {
+      issueId: localIssue.id,
+      date: logDate,
+      minutes,
+      description: logDescription,
+    };
+    try {
+      if (editingLogId) {
+        if (
+          !window.confirm(
+            "Save changes to this time entry? The change will be recorded in the audit log."
+          )
+        )
+          return;
+        const res = await axiosInstance.put(
+          `/api/worklogs/${editingLogId}`,
+          body, {
+            params: { userId: user.id, confirm: true },
+          }
+        );
+        console.log("updated:", res.data) ;
+      } else {
+      const res = await axiosInstance.post("/api/worklogs", body, {
+        params: { userId: user.id },
+      });
+      console.log("saved", res.data);
+      }
+      resetLogForm();
+      loadWorkLogs(localIssue.id);
+    } catch (err: any) {
+      alert(getErrorMessage(err, "Could not save time entry"));
+    }
+  };
+
+  const startEditLog = (log: any) => {
+    setEditingLogId(log.id);
+    setLogDate(log.date);
+    setLogHours(String(log.minutes / 60));
+    setLogDescription(log.description);
+  };
+
+  const deleteWorkLog = async (logId: string) => {
+    if (!user || !localIssue) return;
+    if (
+      !window.confirm(
+        "Delete this time entry? This will be recorded in the audit log.",
+      )
+    )
+      return;
+    try {
+      await axiosInstance.delete(
+        `/api/worklogs/${logId}?userId=${user.id}&confirm=true`,
+      );
+      loadWorkLogs(localIssue.id);
+    } catch (err: any) {
+      alert(getErrorMessage(err, "Could not delete time entry"));
+    }
+  };
 
   const loadSubtasks = async (issueId: string) => {
     try {
@@ -140,7 +251,11 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
       }));
       setBlockerChoice("");
     } catch (err: any) {
-      console.error("addBlocker failed", err.response?.status, err.response?.data);
+      console.error(
+        "addBlocker failed",
+        err.response?.status,
+        err.response?.data,
+      );
       alert(getErrorMessage(err, "Could not add blocker"));
     }
   };
@@ -330,6 +445,97 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
                   Add
                 </Button>
               </div>
+
+              <h3 className="text-sm font-semibold mb-2">
+                Time tracking{" "}
+                <span className="font-normal text-[#6B778C]">
+                  ({totalHours} h logged)
+                </span>
+              </h3>
+
+              <div className="space-y-2 mb-3">
+                {workLogs.length === 0 && (
+                  <p className="text-sm text-[#6B778C]">No time logged yet</p>
+                )}
+                {workLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="rounded-md border border-[#DFE1E6] p-2 text-sm"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">
+                        {formatMinutes(log.minutes)} · {log.date}
+                      </span>
+                      {canLog && (
+                        <div className="flex gap-3 text-xs">
+                          <button
+                            className="text-[#0052CC]"
+                            onClick={() => startEditLog(log)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            className="text-[#DE350B]"
+                            onClick={() => deleteWorkLog(log.id)}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <p className="text-[#42526E]">{log.description}</p>
+                  </div>
+                ))}
+              </div>
+
+              {canLog ? (
+                <div className="space-y-2 mb-8">
+                  <div className="flex gap-2">
+                    <Input
+                      type="date"
+                      value={logDate}
+                      max={todayStr()}
+                      onChange={(e) => setLogDate(e.target.value)}
+                    />
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.25"
+                      placeholder="Hours"
+                      value={logHours}
+                      onChange={(e) => setLogHours(e.target.value)}
+                    />
+                  </div>
+                  <Input
+                    placeholder="What did you work on?"
+                    value={logDescription}
+                    onChange={(e) => setLogDescription(e.target.value)}
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      className="bg-[#0052CC] text-white"
+                      onClick={saveWorkLog}
+                    >
+                      {editingLogId ? "Save changes" : "Log time"}
+                    </Button>
+                    {editingLogId && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={resetLogForm}
+                      >
+                        Cancel
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-[#6B778C] mb-8">
+                  Only the assignee or the project manager can log or change
+                  time.
+                </p>
+              )}
 
               <h3 className="text-sm font-semibold mb-4">
                 Comments ({localIssue.comments?.length || 0})

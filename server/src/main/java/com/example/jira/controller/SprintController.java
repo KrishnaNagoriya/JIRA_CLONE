@@ -109,7 +109,7 @@ public class SprintController {
                 .orElseThrow(() -> new RuntimeException(" Issue not found"));
 
         issue.setUpdatedAt(Instant.now());
-        issue.setProjectId(sprintId);
+        issue.setSprintId(sprintId);
 
         return issueRepository.save(issue);
     }
