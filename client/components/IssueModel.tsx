@@ -205,8 +205,7 @@ const IssueModel = ({ issue, isOpen, onClose }: any) => {
 
     const fetchAssignee = async () => {
       try {
-        const res = await axiosInstance.get(
-          `/api/users/${localIssue.assigneeId}`,
+        const res = await axiosInstance.get(`/api/users/${localIssue.assigneeId}`
         );
         setAssignee(res.data);
       } catch (err) {

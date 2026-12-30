@@ -12,6 +12,7 @@ import {
   Share2,
 } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { getErrorMessage } from "@/lib/errorMessage";
 
 const Page = () => {
   const { selectedProject, user } = useAuth();
@@ -21,6 +22,8 @@ const Page = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [loading, setLoading] = useState(false);
+  const [sprintHours, setSprintHours] = useState(0);
+  const [newSprintName, setNewSprintName] = useState("");
 
   const fetchData = async () => {
     if (!selectedProject?.id) return;
@@ -34,8 +37,18 @@ const Page = () => {
         `/api/sprints/project/${selectedProject.id}`,
       );
 
+      const sprint = sprintRes.data?.[0] || null;
       setIssues(issuesRes.data);
-      setActiveSprint(sprintRes.data?.[0] || null);
+      setActiveSprint(sprint);
+
+      if (sprint) {
+        const totalRes = await axiosInstance.get(
+          `/api/worklogs/sprint/${sprint.id}/total`,
+        );
+        setSprintHours(totalRes.data.hours);
+      } else {
+        setSprintHours(0);
+      }
     } catch (err) {
       console.error("Failed to load backlog", err);
     } finally {
@@ -66,6 +79,33 @@ const Page = () => {
       fetchData();
     } catch (err) {
       console.error("Failed to create issue", err);
+    }
+  };
+
+  const createSprint = async () => {
+    if (!newSprintName.trim() || !selectedProject) return;
+    try {
+      await axiosInstance.post("/api/sprints", {
+        name: newSprintName.trim(),
+        projectId: selectedProject.id,
+        goal: "",
+      });
+      setNewSprintName("");
+      fetchData();
+    } catch (err: any) {
+      alert(getErrorMessage(err, "Could not create sprint"));
+    }
+  };
+
+  const moveToSprint = async (issueId: string) => {
+    if (!activeSprint) return;
+    try {
+      await axiosInstance.put(
+        `/api/sprints/${activeSprint.id}/issue/${issueId}`,
+      );
+      fetchData();
+    } catch (err: any) {
+      alert(getErrorMessage(err, "Could not move the issue to the sprint"));
     }
   };
 
@@ -104,9 +144,29 @@ const Page = () => {
       </div>
 
       <div className="flex-1 overflow-y-auto space-y-6 pr-2">
+        {!activeSprint && (
+          <div className="flex gap-2 rounded-md border border-dashed border-[#8993A4] p-3">
+            <input
+              className="flex-1 rounded border border-[#DFE1E6] p-1 text-sm"
+              placeholder="Sprint name, for example Sprint 1"
+              value={newSprintName}
+              onChange={(e) => setNewSprintName(e.target.value)}
+            />
+            <Button
+              size="sm"
+              className="bg-[#0052CC] text-white"
+              disabled={!newSprintName.trim()}
+              onClick={createSprint}
+            >
+              Create sprint
+            </Button>
+          </div>
+        )}
+
         {activeSprint && (
           <SprintSection
             sprint={activeSprint}
+            hours={sprintHours}
             issues={issues.filter(
               (issue) => issue.sprintId === activeSprint.id,
             )}
@@ -118,7 +178,11 @@ const Page = () => {
 
           <div className="border border-t-0 rounded-b-md divide-y">
             {backlogIssues.map((issue) => (
-              <BacklogItem key={issue.id} issue={issue} />
+              <BacklogItem
+                key={issue.id}
+                issue={issue}
+                onMove={activeSprint ? () => moveToSprint(issue.id) : undefined}
+              />
             ))}
 
             {isCreating ? (
@@ -147,19 +211,26 @@ const Page = () => {
   );
 };
 
-const SectionHeader = ({ title, count }: any) => (
+const SectionHeader = ({ title, count, extra }: any) => (
   <div className="flex items-center justify-between bg-[#F4F5F7] p-3 rounded-t-md border-b">
     <div className="flex items-center gap-2">
       <ChevronDown className="h-4 w-4" />
       <span className="font-semibold">{title}</span>
       <span className="text-xs text-[#5E6C84]">{count} issues</span>
     </div>
+    {extra && (
+      <span className="text-xs font-medium text-[#5E6C84]">{extra}</span>
+    )}
   </div>
 );
 
-const SprintSection = ({ sprint, issues }: any) => (
+const SprintSection = ({ sprint, issues, hours }: any) => (
   <section>
-    <SectionHeader title={sprint.name} count={issues.length} />
+    <SectionHeader
+      title={sprint.name}
+      count={issues.length}
+      extra={`${hours} h logged`}
+    />
     <div className="border border-t-0 rounded-b-md divide-y">
       {issues.map((issue: any) => (
         <BacklogItem key={issue.id} issue={issue} />
@@ -177,7 +248,7 @@ const CreateIssueRow = ({ onClick }: any) => (
   </div>
 );
 
-const BacklogItem = ({ issue }: any) => {
+const BacklogItem = ({ issue, onMove }: any) => {
   const priorityMap = {
     HIGH: "text-red-500",
     MEDIUM: "text-orange-500",
@@ -196,6 +267,11 @@ const BacklogItem = ({ issue }: any) => {
       </div>
 
       <div className="flex items-center gap-4 opacity-0 group-hover:opacity-100">
+        {onMove && !issue.parentId && (
+          <button className="text-xs text-[#0052CC]" onClick={onMove}>
+            Move to sprint
+          </button>
+        )}
         <span className={`text-xs font-bold ${priorityColor}`}>
           {issue.priority}
         </span>

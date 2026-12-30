@@ -7,6 +7,8 @@ import com.example.jira.repository.IssueRepository;
 import com.example.jira.repository.SprintRepository;
 import org.bson.types.ObjectId;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.List;
@@ -106,11 +108,23 @@ public class SprintController {
             @PathVariable String sprintId,
             @PathVariable String issueId) {
         Issue issue = issueRepository.findById(new ObjectId(issueId))
-                .orElseThrow(() -> new RuntimeException(" Issue not found"));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, " Issue not found"));
 
-        issue.setUpdatedAt(Instant.now());
+        if (issue.getParentId() != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A subtask follows its parent's sprint. Move the parent instead.");
+        }
+
         issue.setSprintId(sprintId);
+        issue.setUpdatedAt(Instant.now());
+        Issue saved = issueRepository.save(issue);
 
-        return issueRepository.save(issue);
+        for (Issue sub : issueRepository.findByParentId(saved.getId())) {
+            sub.setSprintId(sprintId);
+            sub.setUpdatedAt(Instant.now());
+            issueRepository.save(sub);
+        }
+        return saved;
     }
 }
